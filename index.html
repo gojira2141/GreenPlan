@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GreenPlan — планировка участка</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header id="topbar">
+  <div class="logo" title="GreenPlan">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2C7 7 4 10.5 4 14.5A8 8 0 0 0 12 22a8 8 0 0 0 8-7.5C20 10.5 17 7 12 2Z" fill="#2E6B3E"/><path d="M12 6v13M12 10l3.5-2.5M12 14l-4-3" stroke="#F7F8F3" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+    <span>GreenPlan</span>
+  </div>
+  <input id="projectName" class="proj-name" type="text" spellcheck="false" aria-label="Название проекта">
+  <button id="plotChip" class="plot-chip" title="Настройки участка"></button>
+  <div class="spacer"></div>
+  <button id="btnPlot" class="btn ghost">Участок</button>
+  <div class="menu-wrap">
+    <button id="btnExport" class="btn ghost">Экспорт ▾</button>
+    <div id="exportMenu" class="menu" hidden>
+      <button data-act="png">Скачать PNG</button>
+      <button data-act="spec">Спецификация…</button>
+    </div>
+  </div>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+</header>
+
+<!-- Вкладки проектов -->
+<nav id="projBar">
+  <div class="proj-tabs">
+    <button id="tabNew" class="proj-tab" title="Создать новый проект с нуля"><span class="t-ico"></span>Новый проект</button>
+    <div class="menu-wrap">
+      <button id="tabSave" class="proj-tab" title="Сохранить проект: Ctrl+S — в браузере, Ctrl+Shift+S — в файл"><span class="t-ico"></span>Сохранить проект ▾</button>
+      <div id="saveMenu" class="menu" hidden>
+        <button data-act="browser">Сохранить в браузере <span class="menu-kbd">Ctrl+S</span></button>
+        <button data-act="file">Сохранить в файл (.json)… <span class="menu-kbd">Ctrl+Shift+S</span></button>
+        <p class="menu-note">Файл .json можно снова открыть через «Открыть проект».</p>
+      </div>
+    </div>
+    <div class="menu-wrap">
+      <button id="tabOpen" class="proj-tab" title="Открыть проект: из файла или из сохранённых"><span class="t-ico"></span>Открыть проект ▾</button>
+      <div id="openMenu" class="menu" hidden>
+        <button data-act="browser">Из сохранённых в браузере… <span class="menu-kbd">Ctrl+O</span></button>
+        <button data-act="file">Из файла (.json)…</button>
+      </div>
+    </div>
+    <button id="tabTex" class="proj-tab" title="Показать или скрыть библиотеку текстур"><span class="t-ico"></span>Библиотека текстур</button>
+  </div>
+  <div class="proj-tabs undo-wrap">
+    <button id="btnUndo" class="proj-tab undo-btn" title="Отменить последнее действие (Ctrl+Z)" disabled>↩ Отменить</button>
+    <button id="btnRedo" class="proj-tab undo-btn" title="Повторить отменённое (Ctrl+Shift+Z)" disabled>↪ Вернуть</button>
+  </div>
+  <span id="saveNote" class="save-note"></span>
+</nav>
+
+<div id="main">
+
+  <aside id="left">
+    <section class="panel-sec">
+      <h2>Инструменты</h2>
+      <div class="tool-row">
+        <button id="toolSelect" class="tool active" title="Выбор и перемещение (V)">
+          <svg viewBox="0 0 24 24"><path d="M5 3l14 8-6.5 1.5L9 19 5 3z"/></svg><span>Выбор</span><kbd>V</kbd>
+        </button>
+        <button id="toolPoly" class="tool" title="Строение произвольной формы — обводите контур, как в Archicad (N)">
+          <svg viewBox="0 0 24 24"><polygon points="12,3 21,9 18,20 6,20 3,9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Строение</span><kbd>N</kbd>
+        </button>
+        <button id="toolCircle" class="tool" title="Круглое строение — центр и радиус (C)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Круг</span><kbd>C</kbd>
+        </button>
+        <button id="toolCover" class="tool" title="Покрытие произвольной формы — трава, грунт и т.д. (P)">
+          <svg viewBox="0 0 24 24"><path d="M3 17c2-1 3-6 5-6s2 5 4 5 2-7 5-7 2 8 4 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Покрытие</span><kbd>P</kbd>
+        </button>
+        <button id="toolCoverB" class="tool" title="Покрытие кривыми Безье — сразу плавный контур (K)">
+          <svg viewBox="0 0 24 24"><path d="M3 18c3-1 4-11 9-11s5 8 9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="3" cy="18" r="1.8" fill="currentColor"/><circle cx="12" cy="7" r="1.8" fill="currentColor"/><circle cx="21" cy="14" r="1.8" fill="currentColor"/></svg><span>Покрытие Безье</span><kbd>K</kbd>
+        </button>
+        <button id="toolMeasure" class="tool" title="Линейка — измерить расстояние (M)">
+          <svg viewBox="0 0 24 24"><path d="M3.5 16.5 16.5 3.5l4 4L7.5 20.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Линейка</span><kbd>M</kbd>
+        </button>
+        <button id="toolText" class="tool" title="Текст — подпись поверх плана (T)">
+          <svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Текст</span><kbd>T</kbd>
+        </button>
+      </div>
+      <label class="check-row"><input type="checkbox" id="snapGrid"> Привязка к сетке 0,5 м</label>
+      <label class="check-row" title="Новые точки притягиваются к вершинам, серединам рёбер, центрам и рёбрам существующих объектов, а также к углам участка"><input type="checkbox" id="snapObjects" checked> Привязка к объектам</label>
+      <label class="check-row">Толщина линий, px <span class="muted" style="font-size:11px">(0 — без линий)</span>
+        <input type="number" id="lineW" min="0" max="24" step="0.5" value="2" style="width:56px;border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-weight:600;background:var(--panel-2)">
+      </label>
+    </section>
+
+    <section class="panel-sec grow">
+      <div class="sec-head">
+        <h2>Слои <span class="layers-note">(сверху — выше)</span></h2>
+        <button id="btnAddLayer" class="btn tiny" title="Новый слой">＋</button>
+      </div>
+      <ul id="layerList" class="layer-list"></ul>
+    </section>
+  </aside>
+
+  <div id="canvasWrap">
+    <svg id="stage" tabindex="0"></svg>
+    <div id="zoomCtrls">
+      <button id="zoomIn" title="Приблизить (+)">＋</button>
+      <button id="zoomOut" title="Отдалить (−)">−</button>
+      <button id="zoomFit" title="Показать весь участок (F)">⛶</button>
+    </div>
+    <div id="hint" hidden></div>
+    <div id="propsPanel" class="props-float" hidden>
+      <div class="pf-head">
+        <span>Свойства</span>
+        <button id="propsClose" title="Закрыть панель (Esc)">✕</button>
+      </div>
+      <div id="props"></div>
+    </div>
+  </div>
+
+  <aside id="right">
+    <div id="dbTabs" class="db-tabs">
+      <button class="db-tab active" data-tab="plants"><span>🌿</span>Растения</button>
+      <button class="db-tab" data-tab="covers"><span></span>Покрытия</button>
+      <button class="db-tab" data-tab="builds"><span></span>Строения</button>
+      <button class="db-tab" data-tab="props"><span></span>Объекты</button>
+    </div>
+
+    <section class="panel-sec grow tab-content" id="tabPlants">
+      <div class="sec-head">
+        <h2>База растений</h2>
+        <button id="btnEditDB" class="btn tiny wide">Изменить…</button>
+      </div>
+      <div id="library" class="library"></div>
+      <p class="hint-text">Клик по растению — и кликните на холсте, чтобы посадить.</p>
+    </section>
+
+    <section class="panel-sec grow tab-content" id="tabCovers" hidden>
+      <div class="sec-head"><h2>Заливки покрытия</h2></div>
+      <div id="coverPresets" class="cov-grid"></div>
+      <div class="sec-head" style="margin-top:14px"><h2>Текстуры из библиотеки</h2></div>
+      <div id="coverTex" class="cov-grid"></div>
+      <p class="hint-text">Клик — выбрать эту заливку для нового или выделенного покрытия. Библиотека пополняется во вкладке «Библиотека текстур» сверху.</p>
+    </section>
+
+    <section class="panel-sec grow tab-content" id="tabTextures" hidden>
+      <div class="sec-head">
+        <h2>Библиотека текстур</h2>
+        <label class="btn tiny wide" style="cursor:pointer">＋ Загрузить<input type="file" id="texUpload" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden></label>
+      </div>
+      <div id="texLibStatus" class="tex-status"></div>
+      <div id="textureLib" class="library"></div>
+      <p class="hint-text">Клик по текстуре — применить её к выделенному покрытию, строению или фону участка. Библиотека — общая для всех проектов: текстура добавляется один раз и сохраняется под вашим названием.</p>
+    </section>
+
+    <section class="panel-sec grow tab-content" id="tabBuilds" hidden>
+      <div class="sec-head"><h2>Строения</h2></div>
+      <div class="tool-row">
+        <button id="btnBuildPoly" class="tool" title="Обвести контур (N)">
+          <svg viewBox="0 0 24 24"><polygon points="12,3 21,9 18,20 6,20 3,9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Фигура</span><kbd>N</kbd>
+        </button>
+        <button id="btnBuildCircle" class="tool" title="Круг: центр и радиус (C)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Круг</span><kbd>C</kbd>
+        </button>
+      </div>
+      <p class="hint-text">Клик — вершина контура. Цифры на клавиатуре — точная длина стороны (Enter — поставить точку). Новые вершины притягиваются к точкам существующих объектов (зелёный маркер). Подпись, цвет и размеры — в свойствах после создания.</p>
+    </section>
+
+    <section class="panel-sec grow tab-content" id="tabProps" hidden>
+      <div class="sec-head">
+        <h2>Объекты</h2>
+        <button id="btnEditProps" class="btn tiny wide">Изменить…</button>
+      </div>
+      <div id="propLib" class="library"></div>
+      <p class="hint-text">Клик по объекту — и кликните на холсте, чтобы разместить. Поворот и масштаб — в свойствах.</p>
+    </section>
+  </aside>
+
+</div>
+
+<footer id="status">
+  <span id="stCoords">—</span>
+  <span class="spacer"></span>
+  <span id="stObjects"></span>
+  <span id="stZoom"></span>
+</footer>
+
+<!-- Модал: параметры участка -->
+<div class="modal-backdrop" id="plotModal" hidden>
+  <div class="modal" role="dialog" aria-labelledby="plotModalTitle">
+    <h3 id="plotModalTitle">Параметры участка</h3>
+    <label>Название проекта
+      <input type="text" id="inProjName" spellcheck="false">
+    </label>
+    <div class="row2">
+      <label>Ширина, м
+        <input type="number" id="inPlotW" min="2" max="500" step="0.5">
+      </label>
+      <label>Глубина, м
+        <input type="number" id="inPlotD" min="2" max="500" step="0.5">
+      </label>
+    </div>
+    <label>Заливка фона участка
+      <select id="inBg"></select>
+    </label>
+    <label id="inBgColorRow" hidden>Свой цвет фона
+      <input type="color" id="inBgColor" value="#CBDCC0">
+    </label>
+    <div class="modal-actions">
+      <button class="btn ghost" id="plotCancel">Отмена</button>
+      <button class="btn primary" id="plotApply">Применить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модал: редактор базы растений -->
+<div class="modal-backdrop" id="dbModal" hidden>
+  <div class="modal wide-modal" role="dialog" aria-labelledby="dbModalTitle">
+    <div class="modal-head">
+      <h3 id="dbModalTitle">База растений</h3>
+      <button class="btn ghost" id="dbClose">✕</button>
+    </div>
+
+    <div id="dbList">
+      <div id="dbRows" class="db-rows"></div>
+      <div class="modal-actions">
+        <button class="btn primary" id="dbAddNew">＋ Добавить растение</button>
+      </div>
+    </div>
+
+    <div id="dbForm" hidden>
+      <div class="row2">
+        <label>Название
+          <input type="text" id="dbName" spellcheck="false" placeholder="Например, Клён красный">
+        </label>
+        <label>Категория
+          <select id="dbCat">
+            <option>Дерево</option>
+            <option>Кустарник</option>
+            <option>Цветник</option>
+            <option>Газон и травы</option>
+            <option>Почвопокровное</option>
+          </select>
+        </label>
+      </div>
+      <div class="row3">
+        <label>Размер, м
+          <input type="number" id="dbSize" min="0.1" max="60" step="0.1">
+        </label>
+        <label>Базовый цвет
+          <input type="color" id="dbColor" value="#4E7A3A">
+        </label>
+        <label>Подпись на холсте
+          <select id="dbLabel">
+            <option value="1">показывать</option>
+            <option value="0">скрыть</option>
+          </select>
+        </label>
+      </div>
+      <div class="field">
+        <span class="field-label">Иконка</span>
+        <div id="dbIcons" class="icon-picker"></div>
+        <div class="upload-row">
+          <label class="btn ghost small">Загрузить SVG/PNG…
+            <input type="file" id="dbUpload" accept=".svg,.png,image/svg+xml,image/png" hidden>
+          </label>
+          <span id="dbUploadName" class="muted"></span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="dbFormCancel">Отмена</button>
+        <button class="btn primary" id="dbSave">Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модал: спецификация -->
+<div class="modal-backdrop" id="specModal" hidden>
+  <div class="modal wide-modal" role="dialog" aria-labelledby="specModalTitle">
+    <div class="modal-head">
+      <h3 id="specModalTitle">Спецификация</h3>
+      <button class="btn ghost" id="specClose">✕</button>
+    </div>
+    <div id="specBody" class="spec-body"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="specCsv">Скачать CSV для Excel</button>
+      <button class="btn primary" id="specOk">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модал: новая текстура -->
+<div class="modal-backdrop" id="texModal" hidden>
+  <div class="modal" role="dialog" aria-labelledby="texModalTitle">
+    <h3 id="texModalTitle">Новая текстура</h3>
+    <p class="tex-note" id="texNote"></p>
+    <div class="tex-prev" id="texPrev"></div>
+    <label>Название
+      <input type="text" id="inTexName" maxlength="40" placeholder="Например: Галька серая">
+    </label>
+    <label>Короткое описание
+      <input type="text" id="inTexDesc" maxlength="90" placeholder="Например: для дорожек и отсыпок">
+    </label>
+    <div class="modal-actions">
+      <button class="btn ghost" id="texCancel">Отмена</button>
+      <button class="btn primary" id="texSave">Добавить в библиотеку</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модал: редактор базы объектов -->
+<div class="modal-backdrop" id="propModal" hidden>
+  <div class="modal wide-modal" role="dialog" aria-labelledby="propModalTitle">
+    <div class="modal-head">
+      <h3 id="propModalTitle">База объектов</h3>
+      <button class="btn ghost" id="propClose">✕</button>
+    </div>
+    <div id="propList">
+      <div id="propRows" class="db-rows"></div>
+      <div class="modal-actions">
+        <button class="btn primary" id="propAddNew">＋ Добавить объект</button>
+      </div>
+    </div>
+    <div id="propForm" hidden>
+      <div class="row2">
+        <label>Название
+          <input type="text" id="propName" maxlength="40" spellcheck="false" placeholder="Например: Лавочка металлическая">
+        </label>
+        <label>Размер, м
+          <input type="number" id="propSize" min="0.1" max="30" step="0.1">
+        </label>
+      </div>
+      <div class="row2">
+        <label>Базовый цвет
+          <input type="color" id="propColor" value="#8A6B4F">
+        </label>
+      </div>
+      <div class="field">
+        <span class="field-label">Иконка (вид сверху)</span>
+        <div id="propIcons" class="icon-picker"></div>
+        <div class="upload-row">
+          <label class="btn ghost small">Загрузить SVG/PNG…
+            <input type="file" id="propUpload" accept=".svg,.png,image/svg+xml,image/png" hidden>
+          </label>
+          <span id="propUploadName" class="muted"></span>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="propFormCancel">Отмена</button>
+        <button class="btn primary" id="propSave">Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модал: подключение папки Assets (первый запуск) -->
+<div class="modal-backdrop" id="assetsModal" hidden>
+  <div class="modal" role="dialog" aria-labelledby="assetsModalTitle">
+    <h3 id="assetsModalTitle">Папка для текстур</h3>
+    <p class="tex-note" style="margin:0 0 14px">Библиотека текстур уже создана и хранится отдельно от проектов. Выберите место на диске — в нём будет создана папка <b>Assets</b>: пользовательские текстуры будут сохраняться в неё файлами с вашими названиями и останутся доступными во всех проектах.</p>
+    <div class="modal-actions">
+      <button class="btn ghost" id="assetsLater">Позже</button>
+      <button class="btn primary" id="assetsConnect">Создать папку Assets…</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модал: открыть проект (сохранённые в браузере) -->
+<div class="modal-backdrop" id="projectsModal" hidden>
+  <div class="modal wide-modal" role="dialog" aria-labelledby="projectsModalTitle">
+    <div class="modal-head">
+      <h3 id="projectsModalTitle">Открыть проект</h3>
+      <button class="btn ghost" id="projListClose">✕</button>
+    </div>
+    <p class="hint-text" style="margin:0 0 12px">Проекты, сохранённые в браузере. Текущий проект при открытии другого не удаляется — сначала сохраните его, если он нужен.</p>
+    <div id="projListBody" class="proj-list"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="projListCancel">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
